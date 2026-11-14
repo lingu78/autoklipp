@@ -202,6 +202,7 @@ private struct StepHeader: View {
             return draft.lengthChoice == .auto ? Text("Auto") + Text(verbatim: " · ") + length : length
         case .style:
             let style = Text(draft.style.title)
+            if draft.hasNoMusic { return style + Text(verbatim: " · ") + Text("No music") }
             guard let song = draft.song else { return style }
             return style + Text(verbatim: " · ") + Text(verbatim: song.title)
         case .generate:

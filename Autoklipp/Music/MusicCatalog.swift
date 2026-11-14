@@ -73,6 +73,9 @@ enum MusicCatalog {
 
     static var defaultTrack: MusicTrack? { tracks.first }
 
+    /// Chosen in place of a song for a film with only the videos' own sound.
+    static let noMusicID = "none"
+
     static func track(id: String) -> MusicTrack? {
         tracks.first { $0.id == id }
     }

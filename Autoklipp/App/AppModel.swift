@@ -721,8 +721,18 @@ final class ProjectDraft {
         musicChosenByUser = true
     }
 
-    /// The song chosen for the next film.
+    /// A film without music: the clips are timed to an even beat and the videos keep their own
+    /// sound, which is turned on (it can be turned off again, for a silent film).
+    func selectNoMusic() {
+        select(songID: MusicCatalog.noMusicID)
+        originalAudio = true
+    }
+
+    var hasNoMusic: Bool { musicTrackID == MusicCatalog.noMusicID }
+
+    /// The song chosen for the next film; nil for a film without music.
     var song: SongChoice? {
+        if hasNoMusic { return nil }
         if let customSong, customSong.id == musicTrackID { return customSong }
         return (MusicCatalog.track(id: musicTrackID) ?? MusicCatalog.defaultTrack)?.choice
     }

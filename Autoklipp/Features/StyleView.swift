@@ -205,9 +205,17 @@ struct SoundSection: View {
             Toggle(isOn: $draft.originalAudio) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Sound from the videos")
-                    Text("The music is lowered while people talk or cheer.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    Group {
+                        if !draft.hasNoMusic {
+                            Text("The music is lowered while people talk or cheer.")
+                        } else if draft.originalAudio {
+                            Text("The film has only the videos' own sound.")
+                        } else {
+                            Text("Without music or the videos' sound, the film is silent.")
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
             }
         }
@@ -225,6 +233,10 @@ struct MusicPickerSection: View {
 
     var body: some View {
         Section {
+            songRow(
+                id: MusicCatalog.noMusicID, title: Text("No music"), detail: Text("Only the videos' own sound"),
+                url: nil, start: 0, select: { draft.selectNoMusic() }
+            )
             if let custom = draft.customSong {
                 songRow(id: custom.id, title: Text(custom.title), detail: Text("\(Int(custom.info.bpm.rounded())) BPM · own file"), url: custom.url, start: 0)
             }
@@ -298,11 +310,15 @@ struct MusicPickerSection: View {
         MusicCatalog.tracks.filter { !$0.suits(draft.style) }
     }
 
-    private func songRow(id: String, title: Text, detail: Text, url: URL?, start: Double) -> some View {
+    private func songRow(
+        id: String, title: Text, detail: Text, url: URL?, start: Double, select: (@MainActor () -> Void)? = nil
+    ) -> some View {
         let selected = draft.musicTrackID == id
         return HStack {
             Button {
-                withAnimation(.snappy) { draft.select(songID: id) }
+                withAnimation(.snappy) {
+                    if let select { select() } else { draft.select(songID: id) }
+                }
             } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {

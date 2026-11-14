@@ -197,6 +197,13 @@ Format: **Beslut** – motivering – (datum, fas).
   det, så att glesa arrangemang (ett piano) inte låter starkare än de första låtarna när man byter.
   Musiklistan visar låtarna för stilen och lägger resten bakom *Fler låtar*, så att listan inte blir
   lång; en vald låt ur resten visas alltid. Appen blir ungefär 30 MB större. (2026-11-14)
+- **Film utan musik (version 1.2).** *Ingen musik* ligger överst i musiklistan. Klippen tajmas då
+  mot ett jämnt takt-raster (100 BPM, samma som planeraren redan använde när ingen låt fanns), så
+  stilens tempo i antal slag per klipp gäller som vanligt. Valet slår på *Ljud från filmerna*, och
+  klippens eget ljud spelas på full volym: tysta klipp sänks inte, eftersom det inte finns någon
+  musik att ge plats åt. Slår man av ljudet blir filmen tyst, och texten under reglaget säger det.
+  Valet räknas som användarens eget musikval, så en ny stil tar inte tillbaka en låt.
+  Det sparas med projektet som låt-id:t "none". (2026-11-14)
 
 ## 6b. Rytm, stilar och ljudmix (fas 3)
 

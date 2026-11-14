@@ -851,6 +851,16 @@
         }
       }
     },
+    "No music": {
+      "localizations": {
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen musik"
+          }
+        }
+      }
+    },
     "No photos or videos yet": {
       "localizations": {
         "sv": {
@@ -897,6 +907,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "OK"
+          }
+        }
+      }
+    },
+    "Only the videos' own sound": {
+      "localizations": {
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bara klippens eget ljud"
           }
         }
       }
@@ -1221,6 +1241,16 @@
         }
       }
     },
+    "The film has only the videos' own sound.": {
+      "localizations": {
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bara klippens eget ljud hörs i filmen."
+          }
+        }
+      }
+    },
     "The music is lowered while people talk or cheer.": {
       "localizations": {
         "sv": {
@@ -1337,6 +1367,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Film, %@"
+          }
+        }
+      }
+    },
+    "Without music or the videos' sound, the film is silent.": {
+      "localizations": {
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utan musik och ljud från klippen blir filmen tyst."
           }
         }
       }
