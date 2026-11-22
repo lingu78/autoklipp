@@ -258,6 +258,7 @@ def report(api, app_id, version_id):
         print(f"  build {versions.get(release, '?')} ({build['attributes'].get('version')}): "
               f"{build['attributes'].get('processingState')}, uploaded {build['attributes'].get('uploadedDate')}")
     report_availability(api, app_id)
+    report_feedback(api, app_id)
     for localization in api.get(f"/v1/appStoreVersions/{version_id}/appStoreVersionLocalizations", limit="50")["data"]:
         print(f"  {localization['attributes'].get('locale')}:")
         kinds = [
@@ -307,6 +308,37 @@ def report_availability(api, app_id):
         groups.setdefault((attributes.get("available"), statuses), []).append(territory)
     for (available, statuses), territories in sorted(groups.items(), key=lambda item: -len(item[1])):
         print(f"    available {available}, {statuses}: {len(territories)} territories: {' '.join(sorted(territories))}")
+
+
+def report_feedback(api, app_id):
+    """Prints the newest App Store reviews and TestFlight feedback. The repository is public, and
+    so are its logs: a review is printed as the App Store shows it, TestFlight feedback without
+    the tester's name or e-mail address."""
+    try:
+        reviews = api.get(f"/v1/apps/{app_id}/customerReviews", sort="-createdDate", limit="50")["data"]
+        print(f"  App Store reviews: {len(reviews)}")
+    except ApiError as error:
+        reviews = []
+        print(f"  App Store reviews: {error}")
+    for review in reviews:
+        attributes = review["attributes"]
+        stars = "★" * int(attributes.get("rating") or 0)
+        print(f"    {(attributes.get('createdDate') or '')[:10]} {attributes.get('territory') or ''} {stars} "
+              f"{attributes.get('title') or ''}")
+        for line in (attributes.get("body") or "").splitlines():
+            print(f"      {line}")
+    for label, path in [("screenshot feedback", "betaFeedbackScreenshotSubmissions"),
+                        ("crash feedback", "betaFeedbackCrashSubmissions")]:
+        try:
+            items = api.get(f"/v1/apps/{app_id}/{path}", limit="50")["data"]
+        except ApiError as error:
+            print(f"  TestFlight {label}: {error}")
+            continue
+        print(f"  TestFlight {label}: {len(items)}")
+        for item in items:
+            attributes = item["attributes"]
+            print(f"    {(attributes.get('createdDate') or '')[:10]} {attributes.get('deviceModel') or ''} "
+                  f"iOS {attributes.get('osVersion') or '?'}: {attributes.get('comment') or '-'}")
 
 
 def probe_display_types(api, version_id):
