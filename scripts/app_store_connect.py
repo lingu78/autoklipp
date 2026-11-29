@@ -258,6 +258,7 @@ def report(api, app_id, version_id):
         print(f"  build {versions.get(release, '?')} ({build['attributes'].get('version')}): "
               f"{build['attributes'].get('processingState')}, uploaded {build['attributes'].get('uploadedDate')}")
     report_availability(api, app_id)
+    report_storefront(app_id)
     report_feedback(api, app_id)
     for localization in api.get(f"/v1/appStoreVersions/{version_id}/appStoreVersionLocalizations", limit="50")["data"]:
         print(f"  {localization['attributes'].get('locale')}:")
@@ -308,6 +309,27 @@ def report_availability(api, app_id):
         groups.setdefault((attributes.get("available"), statuses), []).append(territory)
     for (available, statuses), territories in sorted(groups.items(), key=lambda item: -len(item[1])):
         print(f"    available {available}, {statuses}: {len(territories)} territories: {' '.join(sorted(territories))}")
+
+
+def report_storefront(app_id):
+    """Prints what the public App Store shows for the app (Apple's lookup service, no key), in
+    Sweden and the United States: version, ratings and how many screenshots per device kind."""
+    for country in ("se", "us"):
+        url = f"https://itunes.apple.com/lookup?id={app_id}&country={country}&entity=software"
+        try:
+            with urllib.request.urlopen(url, timeout=30) as response:
+                results = json.load(response).get("results", [])
+        except Exception as error:  # noqa: BLE001 – a report line, not a failure
+            print(f"  App Store ({country}): {error}")
+            continue
+        if not results:
+            print(f"  App Store ({country}): not found")
+            continue
+        app = results[0]
+        print(f"  App Store ({country}): version {app.get('version')}, "
+              f"{app.get('userRatingCount', 0)} ratings (average {app.get('averageUserRating', '-')}), "
+              f"screenshots: iPhone {len(app.get('screenshotUrls') or [])}, "
+              f"iPad {len(app.get('ipadScreenshotUrls') or [])}")
 
 
 def report_feedback(api, app_id):
