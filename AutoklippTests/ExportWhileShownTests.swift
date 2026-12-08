@@ -22,7 +22,7 @@ import UIKit
 struct ExportWhileShownTests {
     /// How long each part lets the export run: a slow simulator needs longer for the whole film,
     /// and the comparison does not need it.
-    static let window: Duration = .seconds(60)
+    static let exportTime: Duration = .seconds(60)
 
     @Test(.timeLimit(.minutes(10)))
     func startingAnExportPausesTheFilmUntilItIsDone() async throws {
@@ -147,7 +147,7 @@ struct ExportWhileShownTests {
         }
     }
 
-    /// Starts an export and samples memory until it is done or the window is over; one still
+    /// Starts an export and samples memory until it is done or `exportTime` is over; one still
     /// running then is cancelled.
     static func measure(
         _ session: PreviewSession, in window: UIWindow, trace: TraceLines,
@@ -161,7 +161,7 @@ struct ExportWhileShownTests {
         let clock = ContinuousClock()
         let started = clock.now
         let task = start()
-        while !isDone(), clock.now - started < window {
+        while !isDone(), clock.now - started < exportTime {
             try? await Task.sleep(for: .milliseconds(200))
             peak = max(peak, footprint())
         }
