@@ -344,7 +344,7 @@ Format: **Beslut** – motivering – (datum, fas).
   då. `ExportWhileShownTests` exporterar en film på cirka två minuter både som förut, med filmen
   spelande, och som nu, och loggar minne, hur långt exporten hinner och hur många gånger
   renderaren startas; själva kraschen går inte att väcka i simulatorn, som saknar telefonens
-  minnesgräns. Första mätningen (film på 115 s, 55 klipp, 1080p, 60 s export): med filmen
+  minnesgräns. Kom med i version 1.2.1. Första mätningen (film på 115 s, 55 klipp, 1080p, 60 s export): med filmen
   spelande hann exporten 24/16/10 % (iOS 26, iPhone 17 och iPhone Duo med iOS 27.1), pausad
   42/22/12 %. På Duo-simulatorn, där appen ritar filmen själv, ritades bara en bildruta under
   hela minuten medan ljudet spelade vidare, och läsningen av bildrutorna startades om två gånger.

@@ -1,1 +1,1 @@
-Ingen musik: nu kan du göra en film utan musik, med bara klippens eget ljud. Välj Ingen musik överst i musiklistan. Filmen klipps i stilens tempo som vanligt, och ljudet från klippen spelas på full volym.
+Stabilare export: filmen pausas nu medan den exporteras. På iPhone Duo, där filmen ligger kvar bredvid exporten, spelade den förut vidare, vilket gjorde exporten av längre filmer långsammare och kunde få appen att stängas.

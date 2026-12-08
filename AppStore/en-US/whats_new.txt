@@ -1,1 +1,1 @@
-No music: you can now make a film without music, with only the sound from your videos. Choose No music at the top of the music list – the clips are cut at the style's pace as usual, and the videos' own sound plays at full volume.
+Steadier export: the film now pauses while it is exported. On iPhone Duo, where the film stays next to the export, it used to play on, which made exporting longer films slower and could make the app close.
