@@ -20,9 +20,9 @@ import UIKit
 @Suite("Export while the film is on screen", .serialized)
 @MainActor
 struct ExportWhileShownTests {
-    /// How long each part lets the export run: a slow simulator needs longer for the whole film,
+    /// How long each part lets the export run: a slow simulator needs minutes for the whole film,
     /// and the comparison does not need it.
-    static let exportTime: Duration = .seconds(60)
+    static let exportTime: Duration = .seconds(30)
 
     @Test(.timeLimit(.minutes(10)))
     func startingAnExportPausesTheFilmUntilItIsDone() async throws {
@@ -107,6 +107,11 @@ struct ExportWhileShownTests {
         // not start on its own.
         model.closeExport()
         #expect(!model.isExporting)
+        // The cancelled export stops, so nothing of it goes on into the next tests.
+        for _ in 0..<100 where job.isExporting {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(!job.isExporting, "the cancelled export stopped")
         #expect(model.isFilmOnScreen)
         #expect(!shown.isPlaying)
         shown.play()
