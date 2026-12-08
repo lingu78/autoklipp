@@ -117,7 +117,7 @@ extension AppModel {
 
     /// A film is being made or exported; the other steps wait until it is done or cancelled.
     var isWorking: Bool {
-        generation != nil || export?.isExporting == true
+        generation != nil || isExporting
     }
 
     func canShow(_ step: FlowStep) -> Bool {
@@ -165,14 +165,17 @@ extension AppModel {
 
     /// The film is on screen: in the preview on a phone, or in the film column on a large
     /// display. When it leaves the screen it is paused; changing layout alone never stops it.
+    /// While the film is exported it counts as off screen, so it is paused and does not start
+    /// playing on its own, also where the film column shows it next to the export.
     var isFilmOnScreen: Bool {
         guard preview != nil else { return false }
         // The film column shows the photos instead once media the film needs were deselected.
         if layout == .columns, !hasFilm { return false }
-        return Self.filmIsOnScreen(layout: layout, path: path, sheet: sheet, generating: generation != nil)
+        return Self.filmIsOnScreen(layout: layout, path: path, sheet: sheet, generating: generation != nil, exporting: isExporting)
     }
 
-    static func filmIsOnScreen(layout: FlowLayout, path: [Route], sheet: PreviewSheet?, generating: Bool) -> Bool {
+    static func filmIsOnScreen(layout: FlowLayout, path: [Route], sheet: PreviewSheet?, generating: Bool, exporting: Bool = false) -> Bool {
+        guard !exporting else { return false }
         switch layout {
         case .stack:
             return path.last == .preview && sheet == nil

@@ -77,13 +77,26 @@ struct TitleAndCreditsButton: View {
 struct FilmPlayerSection: View {
     @Environment(AppModel.self) private var model
     let session: PreviewSession
-    var isBusy = false
     @State private var currentTime = 0.0
     @State private var isPlaying = false
 
     var body: some View {
         VStack(spacing: 12) {
             film
+                // While the film is exported it stays paused (AppModel.startExport): playing
+                // a longer film at the same time made the app crash.
+                .allowsHitTesting(!model.isExporting)
+                .overlay(alignment: .bottomLeading) {
+                    if model.isExporting {
+                        Label("Paused while the film is exported", systemImage: "pause.fill")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(.black.opacity(0.55), in: .capsule)
+                            .padding(10)
+                    }
+                }
                 .aspectRatio(aspectRatio, contentMode: .fit)
                 .background(.black)
                 .clipShape(.rect(cornerRadius: 14, style: .continuous))
@@ -108,7 +121,7 @@ struct FilmPlayerSection: View {
                 clips: session.edl.clips,
                 media: Dictionary(model.draft.media.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }),
                 currentTime: currentTime,
-                isBusy: model.isEditing || isBusy,
+                isBusy: model.isEditing || model.isExporting,
                 onSelect: { clip in
                     let time = CMTime(seconds: clip.timelineStart + 0.01, preferredTimescale: 600)
                     session.player.seek(to: time, toleranceBefore: .zero, toleranceAfter: .zero)
@@ -135,22 +148,7 @@ struct FilmPlayerSection: View {
         if let frames = session.frames {
             PulledFramePlayer(frames: frames, player: session.player)
                 .overlay(alignment: .bottomLeading) {
-                    Button(action: togglePlayback) {
-                        Group {
-                            if isPlaying {
-                                Label("Pause", systemImage: "pause.fill")
-                            } else {
-                                Label("Play", systemImage: "play.fill")
-                            }
-                        }
-                        .labelStyle(.iconOnly)
-                        .font(.title3)
-                        .frame(width: 44, height: 44)
-                    }
-                    .buttonStyle(.plain)
-                    .foregroundStyle(.white)
-                    .background(.black.opacity(0.45), in: .circle)
-                    .padding(10)
+                    if !model.isExporting { playButton }
                 }
                 .contentShape(.rect)
                 .onTapGesture(perform: togglePlayback)
@@ -160,6 +158,25 @@ struct FilmPlayerSection: View {
             VideoPlayer(player: session.player)
                 .accessibilityLabel(Text("Film preview"))
         }
+    }
+
+    private var playButton: some View {
+        Button(action: togglePlayback) {
+            Group {
+                if isPlaying {
+                    Label("Pause", systemImage: "pause.fill")
+                } else {
+                    Label("Play", systemImage: "play.fill")
+                }
+            }
+            .labelStyle(.iconOnly)
+            .font(.title3)
+            .frame(width: 44, height: 44)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.white)
+        .background(.black.opacity(0.45), in: .circle)
+        .padding(10)
     }
 
     private func togglePlayback() {
@@ -190,6 +207,8 @@ struct FilmPlayerSection: View {
     /// itself if showing it failed.
     private func followPlayback(_ session: PreviewSession) async {
         while !Task.isCancelled {
+            // Nothing plays the film while it is exported, not even the system's own controls.
+            if model.isExporting, session.isPlaying { session.pause() }
             session.fallBackIfShowingFailed()
             let seconds = session.player.currentTime().seconds
             currentTime = seconds.isFinite ? seconds : 0

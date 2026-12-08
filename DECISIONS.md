@@ -334,6 +334,17 @@ Format: **Beslut** – motivering – (datum, fas).
 - **Exporten har en utgångshanterare:** tar bakgrundstiden slut avbryts exporten, bakgrundsuppgiften avslutas (annars avslutar iOS appen) och användaren får en notis. Bara den senaste exporten ligger kvar i den tillfälliga mappen. (2026-10-21, granskning)
 
 - **Skärmen hålls tänd medan en export pågår** (`isIdleTimerDisabled`), eftersom automatisk skärmlåsning annars skickar appen till bakgrunden. Den tillfälliga exportmappen töms också när appen startar. (2026-10-21, granskning)
+- **Filmen pausas medan den exporteras.** I två kolumner (iPhone Duo utfälld) ligger filmen kvar
+  bredvid exporten och spelade vidare under den; en användare rapporterade att appen kraschade när
+  en längre film spelade medan exporten startades. `AppModel.startExport()` pausar filmen innan
+  exporten börjar, och under exporten räknas filmen som inte synlig (`isFilmOnScreen`), så att
+  inget startar den igen. Spelaren tar inte emot tryck och visar "Pausad medan filmen exporteras",
+  och spelar den ändå (t.ex. via systemets kontroller) pausas den inom en kvarts sekund. Efter
+  exporten startar den inte av sig själv. På telefonen täcker exportarket filmen, som redan pausades
+  då. `ExportWhileShownTests` exporterar en film på cirka två minuter både som förut, med filmen
+  spelande, och som nu, och loggar minne, hur långt exporten hinner och hur många gånger
+  renderaren startas; själva kraschen går inte att väcka i simulatorn, som saknar telefonens
+  minnesgräns. (2026-12-08)
 ## 8. Språk och tillgänglighet
 
 - **Engelska är källspråk i String Catalog, svenska är översatt.** Katalogen skrivs av

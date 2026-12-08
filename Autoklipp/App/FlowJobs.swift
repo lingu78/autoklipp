@@ -55,6 +55,9 @@ final class ExportJob {
     private(set) var saving = false
     private(set) var saved = false
     private(set) var message: String?
+    /// Asks once for permission to say when an export finished in the background. Tests turn it
+    /// off: the question waits for an answer that no one gives there.
+    @ObservationIgnored var asksToNotify = true
     @ObservationIgnored private var task: Task<Void, Never>?
 
     init(draft: ProjectDraft) {
@@ -75,11 +78,12 @@ final class ExportJob {
         let song = draft.song(for: edl)
         let settings = RenderSettings(format: format, resolution: resolution)
         let folder = draft.storage.exportDirectory
+        let asksToNotify = asksToNotify
         task = Task {
             // The screen locking itself would send the app away and cut a long export short.
             UIApplication.shared.isIdleTimerDisabled = true
             defer { UIApplication.shared.isIdleTimerDisabled = false }
-            await FinishNotifier.requestPermissionIfNeeded()
+            if asksToNotify { await FinishNotifier.requestPermissionIfNeeded() }
             // Only the newest export is kept; earlier ones have been saved or shared by now.
             try? FileManager.default.removeItem(at: folder)
             let url = folder.appending(path: "Autoklipp-\(Int(Date().timeIntervalSince1970)).mp4")

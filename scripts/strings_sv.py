@@ -111,6 +111,7 @@ STRINGS = {
     "%lld BPM": "%lld BPM",
     "Photos: %lld · Videos: %lld · Video length: %@": "Bilder: %lld · Filmer: %lld · Filmlängd: %@",
     "Film preview": "Förhandsvisning av filmen",
+    "Paused while the film is exported": "Pausad medan filmen exporteras",
     "Play": "Spela",
     "Pause": "Pausa",
     "Creating film": "Skapar film",

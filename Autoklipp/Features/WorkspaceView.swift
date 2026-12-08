@@ -75,7 +75,7 @@ private struct WorkspaceStage: View {
             } else if model.hasFilm {
                 Group {
                     if let session = model.preview {
-                        FilmPlayerSection(session: session, isBusy: model.export?.isExporting == true)
+                        FilmPlayerSection(session: session)
                     } else {
                         ProgressView()
                             .controlSize(.large)

@@ -70,6 +70,8 @@ struct FlowTests {
         // The film column shows it next to every step but the library.
         #expect(AppModel.filmIsOnScreen(layout: .columns, path: preview, sheet: nil, generating: false))
         #expect(AppModel.filmIsOnScreen(layout: .columns, path: preview, sheet: .export, generating: false))
+        // While the export runs, the film next to it stays paused (ExportWhileShownTests).
+        #expect(!AppModel.filmIsOnScreen(layout: .columns, path: preview, sheet: .export, generating: false, exporting: true))
         #expect(AppModel.filmIsOnScreen(layout: .columns, path: [.media, .length], sheet: nil, generating: false))
         #expect(!AppModel.filmIsOnScreen(layout: .columns, path: [.media], sheet: nil, generating: false))
         #expect(!AppModel.filmIsOnScreen(layout: .columns, path: preview, sheet: .texts, generating: false))

@@ -434,6 +434,18 @@ final class AppModel {
         sheet = .export
     }
 
+    /// Exports the film shown. The film is paused first and stays paused until the export is
+    /// done (see isFilmOnScreen): in two columns it stays on screen next to the export, and a
+    /// longer film that kept playing while it was exported made the app crash on iPhone Duo.
+    func startExport() {
+        guard let job = export, let edl = preview?.edl, !isEditing else { return }
+        preview?.pause()
+        job.start(edl)
+    }
+
+    /// An export is running; the film does not play meanwhile.
+    var isExporting: Bool { export?.isExporting == true }
+
     /// Closes the export; one still running is cancelled.
     func closeExport() {
         export?.cancel()

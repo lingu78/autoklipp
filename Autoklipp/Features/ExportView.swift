@@ -61,7 +61,7 @@ struct ExportSections: View {
             switch job.phase {
             case .choosing:
                 Button {
-                    if let edl = model.preview?.edl { job.start(edl) }
+                    model.startExport()
                 } label: {
                     Label("Export film", systemImage: "film.stack")
                         .font(.headline)

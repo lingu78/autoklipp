@@ -941,6 +941,16 @@
         }
       }
     },
+    "Paused while the film is exported": {
+      "localizations": {
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausad medan filmen exporteras"
+          }
+        }
+      }
+    },
     "Photo": {
       "localizations": {
         "sv": {
