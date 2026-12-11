@@ -124,7 +124,7 @@ def main():
 
     def diagnostics():
         for b in state.get("builds", [])[:4]:
-            for kind in ("CRASH", "HANG", "DISK_WRITE"):
+            for kind in ("HANGS", "DISK_WRITES", "LAUNCHES"):
                 try:
                     sigs = api.get(f"/v1/builds/{b['id']}/diagnosticSignatures",
                                    **{"filter[diagnosticType]": kind, "limit": "20"})["data"]
@@ -135,7 +135,7 @@ def main():
                 for s in sigs:
                     a = s["attributes"]
                     print(f"    weight {a.get('weight')}: {a.get('signature')}")
-    section("Crashes, hangs, disk writes (Xcode Organizer data)", diagnostics)
+    section("Hangs, disk writes, slow launches (Xcode Organizer data)", diagnostics)
 
     def submissions():
         for s in api.get("/v1/reviewSubmissions", **{"filter[app]": app_id, "limit": "10"})["data"]:
