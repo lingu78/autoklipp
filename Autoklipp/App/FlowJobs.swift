@@ -54,6 +54,8 @@ final class ExportJob {
     private(set) var progress = 0.0
     private(set) var saving = false
     private(set) var saved = false
+    /// Set when a saved film is the moment to ask for an App Store rating (see ReviewPrompt).
+    private(set) var asksForReview = false
     private(set) var message: String?
     /// Asks once for permission to say when an export finished in the background. Tests turn it
     /// off: the question waits for an answer that no one gives there.
@@ -128,6 +130,7 @@ final class ExportJob {
             try await PhotoLibrarySaver.save(videoAt: url)
             saved = true
             message = nil
+            asksForReview = ReviewPrompt.recordSavedFilm()
         } catch {
             // Photos' own errors are technical codes.
             message = (error as? PhotoLibrarySaver.SaveError)?.errorDescription

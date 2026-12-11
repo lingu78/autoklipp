@@ -81,8 +81,8 @@ som förbereds (*Prepare for Submission*) och rapporterar annars bara. För en u
 ## App Privacy
 
 - **Privacy Policy URL:** `privacy-policy.md` i repot, ifylld av arbetsflödet
-  (`privacy_policy_url.txt`). Pekar på arbetsgrenen; slås den ihop med `main`, byt adressen i
-  `privacy_policy_url.txt` och `support_url.txt` till `main`.
+  (`privacy_policy_url.txt`). Pekar, liksom `support_url.txt`, på `main`, så att länkarna fungerar
+  oavsett arbetsgren; håll `main` uppdaterad med `AppStore/`.
 - **Data Collection (för hand, en Admin):** App Privacy → *Get Started* → *No, we do not collect
   data from this app* → *Save* → *Publish*. Appen har ingen analys, ingen reklam och använder inte
   nätverket.

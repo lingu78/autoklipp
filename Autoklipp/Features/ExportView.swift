@@ -1,4 +1,5 @@
 import ClipCore
+import StoreKit
 import SwiftUI
 import UIKit
 
@@ -32,6 +33,7 @@ struct ExportView: View {
 /// The export's choices and actions, in the sheet or in the side panel.
 struct ExportSections: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.requestReview) private var requestReview
     @Bindable var job: ExportJob
 
     var body: some View {
@@ -49,6 +51,15 @@ struct ExportSections: View {
                 return .success
             }
             .sensoryFeedback(.success, trigger: job.saved)
+            // A film in Photos is the moment the app has done its job: ask for a rating then,
+            // a moment later, so the "Saved to Photos" check is seen first.
+            .onChange(of: job.asksForReview) { _, asks in
+                guard asks else { return }
+                Task {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    requestReview()
+                }
+            }
             Picker("Resolution", selection: $job.resolution) {
                 Text("1080p").tag(Resolution.hd1080)
                 Text("4K").tag(Resolution.uhd4k)

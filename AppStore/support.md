@@ -16,7 +16,7 @@ which iPhone and iOS version you use. Please do not attach personal photos or vi
 - *Some items could not be read.* Items that are still downloading from iCloud, or that are
   damaged, are skipped; try again once Photos has downloaded them.
 
-Privacy policy: [privacy-policy.md](https://github.com/lingu78/autoklipp/blob/claude/wonderful-lamport-2se5i5/AppStore/privacy-policy.md)
+Privacy policy: [privacy-policy.md](https://github.com/lingu78/autoklipp/blob/main/AppStore/privacy-policy.md)
 
 ---
 
@@ -37,4 +37,4 @@ vilken iPhone och iOS-version du har. Bifoga inga privata bilder eller filmer.
 - *Vissa objekt kunde inte läsas.* Objekt som fortfarande laddas ner från iCloud, eller som är
   skadade, hoppas över; försök igen när Bilder har laddat ner dem.
 
-Integritetspolicy: [privacy-policy.md](https://github.com/lingu78/autoklipp/blob/claude/wonderful-lamport-2se5i5/AppStore/privacy-policy.md)
+Integritetspolicy: [privacy-policy.md](https://github.com/lingu78/autoklipp/blob/main/AppStore/privacy-policy.md)

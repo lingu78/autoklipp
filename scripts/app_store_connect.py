@@ -363,6 +363,23 @@ def report_feedback(api, app_id):
                   f"iOS {attributes.get('osVersion') or '?'}: {attributes.get('comment') or '-'}")
 
 
+def update_promotional_text(api, version_id):
+    """The promotional text is the one field App Store Connect lets change on a released version,
+    without a review: sets it from AppStore/<language>/promotional_text.txt where it differs."""
+    for localization in api.get(f"/v1/appStoreVersions/{version_id}/appStoreVersionLocalizations", limit="50")["data"]:
+        locale = localization["attributes"].get("locale")
+        text = read(LOCALES[locale], "promotional_text.txt") if locale in LOCALES else None
+        if not text or text == localization["attributes"].get("promotionalText"):
+            continue
+        try:
+            api.request("PATCH", f"/v1/appStoreVersionLocalizations/{localization['id']}", {"data": {
+                "type": "appStoreVersionLocalizations", "id": localization["id"],
+                "attributes": {"promotionalText": text}}})
+            print(f"✓ promotional text ({locale})")
+        except ApiError as error:
+            print(f"✗ promotional text ({locale}): {error}")
+
+
 def probe_display_types(api, version_id):
     """Asks the API whether it takes iPhone Duo screenshots: the published specification has no
     type for them yet. A type it refuses leaves nothing behind; one it takes leaves an empty set,
@@ -441,7 +458,9 @@ def main():
         # Waiting for or in review, or released: App Store Connect locks the page, and changing
         # what it allows (a build, the texts) could pull the version out of review. Nothing is
         # changed until a new version is created in App Store Connect.
-        print(f"Version {version_string} is {state}: nothing is changed. Create the next version in App Store Connect to fill it in.")
+        print(f"Version {version_string} is {state}: nothing else is changed. Create the next version in App Store Connect to fill it in.")
+        if not args.report:
+            update_promotional_text(api, version_id)
         report(api, app_id, version_id)
         return
     if args.probe:
