@@ -165,32 +165,25 @@ struct RenderingTests {
         return try await CompositionBuilder.build(RenderInputs(edl: edl, media: media, musicURL: nil, settings: settings))
     }
 
-    @Test(.timeLimit(.minutes(2)))
+    @Test(.timeLimit(.minutes(3)))
     func crossfadeHoldsTheEdgeFramesOfVideosWithoutSpareFootage() async throws {
         let folder = try TestMedia.makeFolder()
         defer { try? FileManager.default.removeItem(at: folder) }
+        let clock = ContinuousClock()
+        let started = clock.now
         let built = try await twoWholeVideos(in: folder)
+        let tracks = try await built.composition.loadTracks(withMediaType: .video)
+        let builtAfter = clock.now - started
 
-        let reader = try AVAssetReader(asset: built.composition)
-        let output = AVAssetReaderVideoCompositionOutput(
-            videoTracks: try await built.composition.loadTracks(withMediaType: .video),
-            videoSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
-        )
-        output.videoComposition = built.videoComposition
-        reader.add(output)
-        reader.startReading()
-        var alone: [Double] = []
-        var blended: [(time: Double, brightness: Double)] = []
-        while let sample = output.copyNextSampleBuffer() {
-            let time = CMSampleBufferGetPresentationTimeStamp(sample).seconds
-            // The crossfade runs from 2.5 to 3.5 s; each clip shows alone at 1 and 5 s.
-            let inTransition = time > 2.5 && time < 3.5
-            let isAlone = abs(time - 1) < 0.01 || abs(time - 5) < 0.01
-            guard inTransition || isAlone, let buffer = CMSampleBufferGetImageBuffer(sample) else { continue }
-            let brightness = TestMedia.brightness(CIImage(cvPixelBuffer: buffer))
-            if inTransition { blended.append((time, brightness)) } else { alone.append(brightness) }
-        }
-        #expect(reader.status == .completed)
+        // Reading frames through the compositor is slow on the iOS 26 simulator in CI while the
+        // other suites render alongside: 1.7 to 4 frames a second, where reading the whole 6 s
+        // film took up to 50 s or more. Only the frames checked below are read.
+        let read = await Self.readCrossfade(built, tracks: tracks)
+        print("rendering crossfade: built in \(builtAfter), \(read.report)")
+        #expect(!read.stalled, "no frame came for 20 s: \(read.report)")
+        let alone = read.alone
+        let blended = read.blended
+        #expect(read.status == .completed)
         #expect(alone.count == 2)
         #expect(blended.count >= 25)
         let darkest = try #require(alone.min())
@@ -198,6 +191,71 @@ struct RenderingTests {
             // With an empty lane one side of the blend was black: half dark at the cut.
             #expect(frame.brightness > 0.85 * darkest, "frame at \(frame.time) s: \(frame.brightness) vs \(darkest)")
         }
+    }
+
+    struct CrossfadeFrames {
+        var status: AVAssetReader.Status
+        var alone: [Double] = []
+        var blended: [(time: Double, brightness: Double)] = []
+        var stalled = false
+        var report = ""
+    }
+
+    /// The crossfade film's frames where each clip shows alone (at 1 and 5 s) and those of the
+    /// crossfade (2.5 to 3.5 s), each stretch read on its own. Copying a frame blocks until it is
+    /// rendered, so this runs on a thread of its own rather than on one of those Swift's
+    /// concurrency shares with the tests running alongside. A watchdog cancels a reader when no
+    /// frame has come for 20 s, or once 100 s have gone in all, so a stalled read ends instead of
+    /// hanging the test process.
+    static func readCrossfade(_ built: BuiltComposition, tracks: [AVAssetTrack]) async -> CrossfadeFrames {
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(returning: Self.readCrossfadeBlocking(built, tracks: tracks))
+            }
+        }
+    }
+
+    private static func readCrossfadeBlocking(_ built: BuiltComposition, tracks: [AVAssetTrack]) -> CrossfadeFrames {
+        let started = ContinuousClock().now
+        var frames = CrossfadeFrames(status: .completed)
+        var reports: [String] = []
+        for (from, to) in [(0.9, 1.1), (2.45, 3.55), (4.9, 5.1)] {
+            guard let reader = try? AVAssetReader(asset: built.composition) else {
+                frames.status = .failed
+                break
+            }
+            reader.timeRange = CMTimeRange(
+                start: CMTime(seconds: from, preferredTimescale: 600), end: CMTime(seconds: to, preferredTimescale: 600)
+            )
+            let output = AVAssetReaderVideoCompositionOutput(
+                videoTracks: tracks,
+                videoSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+            )
+            output.videoComposition = built.videoComposition
+            reader.add(output)
+            let progress = ReadProgress()
+            let spent: Double = (ContinuousClock().now - started) / .seconds(1)
+            progress.watch(reader, stall: 20, limit: max(1, 100 - spent))
+            reader.startReading()
+            while let sample = output.copyNextSampleBuffer() {
+                let time = CMSampleBufferGetPresentationTimeStamp(sample).seconds
+                progress.read(time)
+                let inTransition = time > 2.5 && time < 3.5
+                let isAlone = abs(time - 1) < 0.01 || abs(time - 5) < 0.01
+                guard inTransition || isAlone, let buffer = CMSampleBufferGetImageBuffer(sample) else { continue }
+                let brightness = TestMedia.brightness(CIImage(cvPixelBuffer: buffer))
+                if inTransition { frames.blended.append((time, brightness)) } else { frames.alone.append(brightness) }
+            }
+            progress.finish()
+            reports.append("\(from)–\(to) s: \(progress.report)")
+            if reader.status != .completed || progress.stoppedByWatchdog {
+                frames.status = reader.status
+                frames.stalled = progress.stoppedByWatchdog
+                break
+            }
+        }
+        frames.report = reports.joined(separator: "; ")
+        return frames
     }
 
     @Test func slowedVideoKeepsItsSoundInStepWithThePicture() async throws {
@@ -255,4 +313,95 @@ struct MusicCatalogTests {
         let layout = MusicLayout.make(track: track.info, filmDuration: 600)
         #expect(abs(layout.segments.reduce(0) { $0 + $1.duration } - 600) < 1e-6)
     }
+
+    /// Every song in tracks.json is in the app, as long as listed, with a whole beat grid, a loop
+    /// inside the song, at least one style and the CC0 licence.
+    @Test func everyBundledSongIsThereWithItsBeatGrid() async throws {
+        let tracks = MusicCatalog.tracks
+        #expect(tracks.count >= 24, "\(tracks.count) songs")
+        #expect(Set(tracks.map(\.id)).count == tracks.count, "no song twice")
+        for style in StyleID.allCases {
+            #expect(tracks.filter { $0.suits(style) }.count >= 4, "songs for \(style)")
+        }
+        for track in tracks {
+            let url = try #require(track.url, "\(track.id) is missing")
+            let duration = try await AVURLAsset(url: url).load(.duration).seconds
+            #expect(abs(duration - track.duration) < 0.2, "\(track.id): \(duration) s, listed \(track.duration) s")
+            #expect(track.info.beats.count == track.beatCount, "\(track.id)")
+            #expect(track.loopStart < track.loopEnd && track.loopEnd <= track.duration, "\(track.id)")
+            #expect(!track.styles.isEmpty, "\(track.id)")
+            #expect(track.license == "CC0-1.0", "\(track.id)")
+        }
+    }
+}
+
+/// How far reading a film got, for a test to report when reading stalls; a watchdog cancels the
+/// reader once no frame has come for a while, so a stalled read ends instead of hanging the test.
+private final class ReadProgress: @unchecked Sendable {
+    private let lock = NSLock()
+    private let clock = ContinuousClock()
+    private let started: ContinuousClock.Instant
+    private var frames = 0
+    private var lastTime: Double?
+    private var lastFrameAt: ContinuousClock.Instant
+    private var firstFrameAfter: Double?
+    private var done = false
+    private var stopped = false
+    private var status = ""
+
+    init() {
+        started = clock.now
+        lastFrameAt = started
+    }
+
+    private enum Next { case stop, wait, end }
+
+    /// Cancels the reader once no frame has come for `stall` seconds, or after `limit` seconds.
+    func watch(_ reader: AVAssetReader, stall: Double, limit: Double) {
+        DispatchQueue.global().asyncAfter(deadline: .now() + 1) { [self] in
+            let next: Next = lock.withLock {
+                guard !done else { return .end }
+                let now = clock.now
+                let quiet: Double = (now - lastFrameAt) / .seconds(1)
+                let total: Double = (now - started) / .seconds(1)
+                guard quiet >= stall || total >= limit else { return .wait }
+                stopped = true
+                status = "stopped after \(Self.format(total)) s, \(Self.format(quiet)) s without a frame: "
+                    + "reader status \(reader.status.rawValue), error \(String(describing: reader.error))"
+                return .stop
+            }
+            switch next {
+            case .stop: reader.cancelReading()
+            case .wait: watch(reader, stall: stall, limit: limit)
+            case .end: break
+            }
+        }
+    }
+
+    func read(_ time: Double) {
+        lock.withLock {
+            frames += 1
+            lastTime = time
+            lastFrameAt = clock.now
+            if firstFrameAfter == nil { firstFrameAfter = (lastFrameAt - started) / .seconds(1) }
+        }
+    }
+
+    func finish() {
+        lock.withLock {
+            if !done && !stopped { status = "done after \(Self.format((clock.now - started) / .seconds(1))) s" }
+            done = true
+        }
+    }
+
+    var stoppedByWatchdog: Bool { lock.withLock { stopped } }
+
+    var report: String {
+        lock.withLock {
+            "\(frames) frames read, the first after \(firstFrameAfter.map { "\(Self.format($0)) s" } ?? "-"), "
+                + "the last at \(lastTime.map { "\($0) s" } ?? "-") in the film, \(status)"
+        }
+    }
+
+    private static func format(_ seconds: Double) -> String { String(format: "%.1f", seconds) }
 }

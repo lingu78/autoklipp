@@ -54,6 +54,26 @@ struct AudioMixTests {
         #expect(AudioMixPlan.clipKeyframes(for: edl(volumes: [0, 0]), clipIndex: 0).isEmpty)
     }
 
+    @Test func withoutMusicTheVideosKeepTheirSoundAtFullVolume() {
+        let loud = MediaItem(id: "loud", kind: .video, creationDate: Fixtures.baseDate, duration: 10, hasAudio: true)
+        let quiet = MediaItem(id: "quiet", kind: .video, creationDate: Fixtures.baseDate.addingTimeInterval(60), duration: 10, hasAudio: true)
+        let silent = MediaItem(id: "silent", kind: .video, creationDate: Fixtures.baseDate.addingTimeInterval(120), duration: 10, hasAudio: false)
+        var request = Fixtures.request(media: [loud, quiet, silent], target: 15)
+        request.analyses = [
+            "loud": Fixtures.uniformVideo(loud, FrameMetrics(audioLevel: 0.8)),
+            "quiet": Fixtures.uniformVideo(quiet, FrameMetrics(audioLevel: 0.1)),
+        ]
+        request.originalAudio = true
+        request.musicTrackID = nil
+        let edl = Planner.plan(request)
+        #expect(edl.music == nil)
+        #expect(edl.clips.contains { $0.mediaID == "quiet" })
+        for clip in edl.clips {
+            // Quiet footage is not lowered: there is no music for it to make room for.
+            #expect(clip.audioVolume == (clip.mediaID == "silent" ? 0 : AudioMixPlan.loudClipVolume), "\(clip.mediaID)")
+        }
+    }
+
     @Test func plannerSetsOriginalSoundFromLoudness() {
         let loud = MediaItem(id: "loud", kind: .video, creationDate: Fixtures.baseDate, duration: 10, hasAudio: true)
         let quiet = MediaItem(id: "quiet", kind: .video, creationDate: Fixtures.baseDate.addingTimeInterval(60), duration: 10, hasAudio: true)

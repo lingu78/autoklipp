@@ -531,6 +531,16 @@
         }
       }
     },
+    "Enough for a film of up to %@": {
+      "localizations": {
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Räcker till en film på upp till %@"
+          }
+        }
+      }
+    },
     "Everything is processed on your iPhone. Nothing is uploaded.": {
       "localizations": {
         "sv": {
@@ -577,6 +587,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Snabba klipp på varje taktslag och klara färger."
+          }
+        }
+      }
+    },
+    "Fewer songs": {
+      "localizations": {
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Färre låtar"
           }
         }
       }
@@ -647,6 +667,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Från 15 sekunder till 10 minuter, lugnt eller fullt av energi."
+          }
+        }
+      }
+    },
+    "Generate": {
+      "localizations": {
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Generera"
           }
         }
       }
@@ -741,6 +771,26 @@
         }
       }
     },
+    "Media": {
+      "localizations": {
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media"
+          }
+        }
+      }
+    },
+    "More songs (%lld)": {
+      "localizations": {
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fler låtar (%lld)"
+          }
+        }
+      }
+    },
     "Move earlier": {
       "localizations": {
         "sv": {
@@ -801,6 +851,26 @@
         }
       }
     },
+    "No music": {
+      "localizations": {
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ingen musik"
+          }
+        }
+      }
+    },
+    "No photos or videos yet": {
+      "localizations": {
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inga bilder eller filmer än"
+          }
+        }
+      }
+    },
     "No steady beat was found in that song. Try another one.": {
       "localizations": {
         "sv": {
@@ -841,12 +911,42 @@
         }
       }
     },
+    "Only the videos' own sound": {
+      "localizations": {
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bara klippens eget ljud"
+          }
+        }
+      }
+    },
     "Open Autoklipp to save or share it.": {
       "localizations": {
         "sv": {
           "stringUnit": {
             "state": "translated",
             "value": "Öppna Autoklipp för att spara eller dela den."
+          }
+        }
+      }
+    },
+    "Pause": {
+      "localizations": {
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausa"
+          }
+        }
+      }
+    },
+    "Paused while the film is exported": {
+      "localizations": {
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pausad medan filmen exporteras"
           }
         }
       }
@@ -881,6 +981,16 @@
         }
       }
     },
+    "Pick photos and videos in the library, choose a length and get a finished film with music.": {
+      "localizations": {
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Välj bilder och filmer i biblioteket, välj en längd och få en färdig film med musik."
+          }
+        }
+      }
+    },
     "Pick photos and videos, choose a length and get a finished film with music.": {
       "localizations": {
         "sv": {
@@ -891,12 +1001,32 @@
         }
       }
     },
+    "Play": {
+      "localizations": {
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spela"
+          }
+        }
+      }
+    },
     "Play preview": {
       "localizations": {
         "sv": {
           "stringUnit": {
             "state": "translated",
             "value": "Provlyssna"
+          }
+        }
+      }
+    },
+    "Ready to save or share": {
+      "localizations": {
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Klar att spara eller dela"
           }
         }
       }
@@ -947,6 +1077,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Spara i Bilder"
+          }
+        }
+      }
+    },
+    "Save to Photos or share": {
+      "localizations": {
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spara i Bilder eller dela"
           }
         }
       }
@@ -1111,6 +1251,16 @@
         }
       }
     },
+    "The film has only the videos' own sound.": {
+      "localizations": {
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bara klippens eget ljud hörs i filmen."
+          }
+        }
+      }
+    },
     "The music is lowered while people talk or cheer.": {
       "localizations": {
         "sv": {
@@ -1231,12 +1381,32 @@
         }
       }
     },
+    "Without music or the videos' sound, the film is silent.": {
+      "localizations": {
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Utan musik och ljud från klippen blir filmen tyst."
+          }
+        }
+      }
+    },
     "Your film": {
       "localizations": {
         "sv": {
           "stringUnit": {
             "state": "translated",
             "value": "Din film"
+          }
+        }
+      }
+    },
+    "Your film appears here once it is made.": {
+      "localizations": {
+        "sv": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Din film visas här när den är gjord."
           }
         }
       }

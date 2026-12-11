@@ -1,162 +1,180 @@
 import ClipCore
+import StoreKit
 import SwiftUI
 import UIKit
 
-/// Step 6: render at full quality, then save to Photos or share.
+/// Step 6 as a sheet: render at full quality, then save to Photos or share. The model owns the
+/// export, so it keeps running, and the sheet comes back, when the layout changes.
 struct ExportView: View {
-    let edl: EditDecisionList
-    let draft: ProjectDraft
-
-    @Environment(\.dismiss) private var dismiss
-    @State private var format: AspectFormat = .portrait
-    @State private var resolution: Resolution = .hd1080
-    @State private var phase: Phase = .choosing
-    @State private var progress = 0.0
-    @State private var exportTask: Task<Void, Never>?
-    @State private var saving = false
-    @State private var saved = false
-    @State private var message: String?
-
-    enum Phase: Equatable {
-        case choosing
-        case exporting
-        case finished(URL)
-    }
+    @Environment(AppModel.self) private var model
+    let job: ExportJob
 
     var body: some View {
         NavigationStack {
             Form {
-                Section("Format") {
-                    Picker("Format", selection: $format) {
-                        Text("9:16 portrait").tag(AspectFormat.portrait)
-                        Text("16:9 landscape").tag(AspectFormat.landscape)
-                        Text("1:1 square").tag(AspectFormat.square)
-                    }
-                    .pickerStyle(.inline)
-                    .labelsHidden()
-                    Picker("Resolution", selection: $resolution) {
-                        Text("1080p").tag(Resolution.hd1080)
-                        Text("4K").tag(Resolution.uhd4k)
-                    }
-                    .pickerStyle(.segmented)
-                }
-                .disabled(phase != .choosing)
-
-                Section {
-                    switch phase {
-                    case .choosing:
-                        Button {
-                            startExport()
-                        } label: {
-                            Label("Export film", systemImage: "film.stack")
-                                .font(.headline)
-                        }
-                    case .exporting:
-                        VStack(alignment: .leading, spacing: 8) {
-                            ProgressView(value: progress)
-                            Text("Rendering… \(progress.formatted(.percent.precision(.fractionLength(0))))")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
-                        .accessibilityElement(children: .combine)
-                        Button("Cancel", role: .cancel) {
-                            exportTask?.cancel()
-                        }
-                    case let .finished(url):
-                        Button {
-                            Task { await save(url) }
-                        } label: {
-                            Label(
-                                saved ? LocalizedStringKey("Saved to Photos") : LocalizedStringKey("Save to Photos"),
-                                systemImage: saved ? "checkmark.circle.fill" : "photo.badge.plus"
-                            )
-                        }
-                        .disabled(saved || saving)
-                        ShareLink(item: url) {
-                            Label("Share", systemImage: "square.and.arrow.up")
-                        }
-                    }
-                } footer: {
-                    if let message {
-                        Text(message)
-                    }
-                }
+                ExportSections(job: job)
             }
             .navigationTitle("Export")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") {
-                        exportTask?.cancel()
-                        dismiss()
+                    Button {
+                        model.closeExport()
+                    } label: {
+                        Label("Close", systemImage: "xmark")
                     }
                 }
             }
-            .onAppear { format = draft.format }
-            .interactiveDismissDisabled(phase == .exporting)
         }
+        .interactiveDismissDisabled()
     }
+}
 
-    private func startExport() {
-        phase = .exporting
-        progress = 0
-        message = nil
-        saved = false
-        let edl = edl
-        let media = draft.media
-        // The song the clips were timed to, as in the preview, even if another was picked since.
-        let song = draft.song(for: edl)
-        let settings = RenderSettings(format: format, resolution: resolution)
-        let folder = draft.storage.exportDirectory
-        exportTask = Task {
-            // The screen locking itself would send the app away and cut a long export short.
-            UIApplication.shared.isIdleTimerDisabled = true
-            defer { UIApplication.shared.isIdleTimerDisabled = false }
-            await FinishNotifier.requestPermissionIfNeeded()
-            // Only the newest export is kept; earlier ones have been saved or shared by now.
-            try? FileManager.default.removeItem(at: folder)
-            let url = folder.appending(path: "Autoklipp-\(Int(Date().timeIntervalSince1970)).mp4")
-            do {
-                try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-                try await FinishNotifier.runAllowingBackground("Export") {
-                    let built = try await FilmGenerator.build(edl, media: media, song: song, settings: settings)
-                    try await VideoExporter.export(built, resolution: settings.resolution, to: url) { value in
-                        Task { @MainActor in progress = value }
-                    }
-                    // Posted while the background time lasts, so it is not lost when the app is suspended.
-                    await FinishNotifier.notifyIfInBackground(
-                        title: String(localized: "Your film is ready"),
-                        body: String(localized: "Open Autoklipp to save or share it.")
+/// The export's choices and actions, in the sheet or in the side panel.
+struct ExportSections: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.requestReview) private var requestReview
+    @Bindable var job: ExportJob
+
+    var body: some View {
+        Section("Format") {
+            HStack(spacing: 10) {
+                FormatTile(format: .portrait, title: Text("9:16 portrait"), selection: $job.format)
+                FormatTile(format: .landscape, title: Text("16:9 landscape"), selection: $job.format)
+                FormatTile(format: .square, title: Text("1:1 square"), selection: $job.format)
+            }
+            .padding(.vertical, 6)
+            .sensoryFeedback(.selection, trigger: job.format)
+            // A tap from the phone when the film is ready, and again when it is in Photos.
+            .sensoryFeedback(trigger: job.phase) { _, phase in
+                guard case .finished = phase else { return nil }
+                return .success
+            }
+            .sensoryFeedback(.success, trigger: job.saved)
+            // A film in Photos is the moment the app has done its job: ask for a rating then,
+            // a moment later, so the "Saved to Photos" check is seen first.
+            .onChange(of: job.asksForReview) { _, asks in
+                guard asks else { return }
+                Task {
+                    try? await Task.sleep(for: .seconds(1.5))
+                    requestReview()
+                }
+            }
+            Picker("Resolution", selection: $job.resolution) {
+                Text("1080p").tag(Resolution.hd1080)
+                Text("4K").tag(Resolution.uhd4k)
+            }
+            .pickerStyle(.segmented)
+        }
+        .disabled(job.phase != .choosing)
+
+        Section {
+            switch job.phase {
+            case .choosing:
+                Button {
+                    model.startExport()
+                } label: {
+                    Label("Export film", systemImage: "film.stack")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+                // The film shown is the one exported; an edit still being made would change it.
+                .disabled(model.preview == nil || model.isEditing)
+            case .exporting:
+                VStack(spacing: 10) {
+                    Text(job.progress.formatted(.percent.precision(.fractionLength(0))))
+                        .font(.system(size: 44, weight: .bold, design: .rounded).monospacedDigit())
+                        .contentTransition(.numericText(value: job.progress))
+                        .animation(.snappy, value: job.progress)
+                    ProgressView(value: job.progress)
+                    Text("Rendering…")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 6)
+                .accessibilityElement(children: .combine)
+                Button("Cancel", role: .cancel) {
+                    job.cancel()
+                }
+            case let .finished(url):
+                Button {
+                    Task { await job.saveToPhotos(url) }
+                } label: {
+                    Label(
+                        job.saved ? LocalizedStringKey("Saved to Photos") : LocalizedStringKey("Save to Photos"),
+                        systemImage: job.saved ? "checkmark.circle.fill" : "photo.badge.plus"
                     )
+                    .contentTransition(.symbolEffect(.replace))
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
                 }
-                try Task.checkCancellation()
-                phase = .finished(url)
-            } catch is CancellationError {
-                try? FileManager.default.removeItem(at: url)
-                phase = .choosing
-            } catch {
-                try? FileManager.default.removeItem(at: url)
-                phase = .choosing
-                if !Task.isCancelled {
-                    // The technical reason means nothing to the user.
-                    message = (error as? BackgroundTimeExpired)?.errorDescription
-                        ?? String(localized: "The film could not be exported. Try again.")
+                .buttonStyle(.borderedProminent)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 8, trailing: 0))
+                .disabled(job.saved || job.saving)
+                ShareLink(item: url) {
+                    Label("Share", systemImage: "square.and.arrow.up")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
                 }
+                .buttonStyle(.bordered)
+                .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets())
+            }
+        } footer: {
+            if let message = job.message {
+                Text(message)
             }
         }
     }
+}
 
-    private func save(_ url: URL) async {
-        saving = true
-        defer { saving = false }
-        do {
-            try await PhotoLibrarySaver.save(videoAt: url)
-            saved = true
-            message = nil
-        } catch {
-            // Photos' own errors are technical codes.
-            message = (error as? PhotoLibrarySaver.SaveError)?.errorDescription
-                ?? String(localized: "The film could not be saved to Photos. Try again.")
+/// A format as a small frame in its own proportions.
+private struct FormatTile: View {
+    let format: AspectFormat
+    let title: Text
+    @Binding var selection: AspectFormat
+
+    var body: some View {
+        let selected = selection == format
+        Button {
+            withAnimation(.snappy) { selection = format }
+        } label: {
+            VStack(spacing: 8) {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(selected ? AnyShapeStyle(Brand.diagonal) : AnyShapeStyle(Color(uiColor: .tertiarySystemFill)))
+                    .frame(width: frame.width, height: frame.height)
+                    .frame(height: 62)
+                title
+                    .font(.caption.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(selected ? Color.primary : Color.secondary)
+                    .lineLimit(2, reservesSpace: true)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background {
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(selected ? Color.accentColor : Color.clear, lineWidth: 2)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(PressScale())
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+    }
+
+    private var frame: CGSize {
+        switch format {
+        case .portrait: CGSize(width: 33, height: 58)
+        case .landscape: CGSize(width: 58, height: 33)
+        case .square: CGSize(width: 46, height: 46)
         }
     }
 }

@@ -162,8 +162,11 @@ Format: **Beslut** – motivering – (datum, fas).
 - **Kompositören kräver bildbuffertar som delas med GPU:n** (IOSurface, Metal-kompatibla), både
   för källbilder och utdata. Utan det kopierade Core Image varje bildruta via CPU:n: i simulatorn
   1,3 s per 1080p-bildruta mot 25 ms med delade buffertar. En 60 s film exporteras nu på under en
-  minut i CI. Ett test (`ExportSpeedTests`) vakar över detta. (2026-10-20, fas 1)
-- **Övergångar intill filmklipp utan extra material:** kompositionen håller klippets första respektive sista bildruta som frusen bild över halva övergången, i stället för att lämna spåret tomt (det gav en halv toning mot svart). (2026-10-21, granskning)
+  minut i CI. Ett test (`ExportSpeedTests`) vakar över detta. (2026-10-20, fas 1) Testet kontrollerar
+  buffertarna och att Core Image renderar på GPU:n direkt, via kompositörens spårrad för första
+  bildrutan. Tiden per bildruta (normalt 0,03–0,05 s) varierar med belastningen på CI-maskinerna –
+  0,45–0,6 s har setts med delade buffertar – och har därför bara en grov gräns på 1 s. (2026-11-12)
+- **Övergångar intill filmklipp utan extra material:** klippets första respektive sista bildruta hålls som frusen bild över halva övergången, i stället för att lämna spåret tomt (det gav en halv toning mot svart). (2026-10-21, granskning) Sedan 2026-11-13 tas bildrutan som en bild när filmen byggs (`AVAssetImageGenerator`) och ritas av renderaren där spåret saknar material, i stället för en enda bildruta utsträckt till en halv sekund i spåret. Det var först en gissning om varför läsningen i crossfade-testet stannade på iOS 26-simulatorn; den stannade sedan också vid 1,5 s, före övergången, så orsaken låg inte där. Stoppen kom bara på det CI-jobb där App Store-bilderna gjordes i samma testkörning, med uppspelning och mycket stora bilder parallellt med de andra testerna, och de började samma dag som de bilderna; de görs nu i egna steg efteråt. Den hållna bilden behålls: den ger samma resultat utan utsträckta enstaka bildrutor. Rättelse 2026-11-14: inte heller bilderna var orsaken. Läsningen avbröts igen två gånger efter att de flyttats till egna steg, båda gångerna strax efter 3,17 s och i körningar som tog dubbelt så lång tid som vanligt. Det händer bara på iOS 26-simulatorn, aldrig på Xcode 27-jobben. Senare samma dag visade en mer detaljerad rapport att läsningen aldrig stannade. Den gick långsamt, 84 bildrutor på 50 s (1,7 i sekunden) med under en sekund sedan senaste bildrutan, och avbröts av testets egen tidsgräns. De tidigare "stoppen" (96 bildrutor på 45 s) stämmer med samma bild. Långsamheten finns på iOS 26-simulatorn i CI medan de andra sviterna renderar samtidigt. Testet läser nu bara de omkring 45 bildrutor det kontrollerar, i tre korta intervall, i stället för filmens alla 180. En vakt stoppar läsningen bara när ingen bildruta kommit på 20 s, eller efter 100 s totalt. Bildrutornas ljusstyrka kontrolleras som förut.
 - **En video som spelas något långsammare eller snabbare (högst 5 %)** får sitt eget ljud tidsskalat lika mycket som bilden, så att ljud och bild håller synk; tonhöjden bevaras (`AVAudioTimePitchAlgorithm.spectral`). (2026-10-21, granskning)
 - **Alla spår kapas vid filmens längd** och media läggs aldrig in före ett spårs nuvarande slut, så att avrundning till 1/600 s inte kan göra kompositionen längre än videokompositionens instruktion. Börjar en videos ljud senare än bilden behålls förskjutningen. (2026-10-21, granskning)
 - **Kompositören byter till CPU-rendering redan när appen slutar vara aktiv** (`willResignActive`) och tillbaka vid `didBecomeActive`, utöver scenePhase, som rapporterar bakgrund först när appen redan är där. (2026-10-21, granskning)
@@ -185,6 +188,22 @@ Format: **Beslut** – motivering – (datum, fas).
 - **AAC 128 kbit/s via ffmpeg** (finns i utvecklingsmiljön; inga ljudfiler genereras vid bygget).
   Avkodning med ffmpeg visar ingen förskjutning mot originalet; att AVFoundation avkodar utan
   förskjutning verifieras med beat detection i fas 3. (2026-10-20, fas 1)
+- **Fler sorters musik (version 1.1): 24 låtar i stället för 12, minst fyra per stil.** Generatorn
+  fick nya instrument (piano med sträckta deltoner, marimba, visselpipa, 808-bas, kör som sjunger
+  "aah" genom vokalens formanter, gitarrslag där varje sträng är en plockad sträng), nya trummönster
+  (disco, trap, boom bap med swing, vispar, inga trummor) och nya arrangemang: pianoballad, ambient,
+  synthwave, trap, disco, boom bap, akustisk gitarr, tropiskt med marimba och orkester. Allt är
+  fortfarande syntetiserat från grunden och CC0. Låtar som blir starkare än −11,5 dB RMS sänks till
+  det, så att glesa arrangemang (ett piano) inte låter starkare än de första låtarna när man byter.
+  Musiklistan visar låtarna för stilen och lägger resten bakom *Fler låtar*, så att listan inte blir
+  lång; en vald låt ur resten visas alltid. Appen blir ungefär 30 MB större. (2026-11-14)
+- **Film utan musik (version 1.2).** *Ingen musik* ligger överst i musiklistan. Klippen tajmas då
+  mot ett jämnt takt-raster (100 BPM, samma som planeraren redan använde när ingen låt fanns), så
+  stilens tempo i antal slag per klipp gäller som vanligt. Valet slår på *Ljud från filmerna*, och
+  klippens eget ljud spelas på full volym: tysta klipp sänks inte, eftersom det inte finns någon
+  musik att ge plats åt. Slår man av ljudet blir filmen tyst, och texten under reglaget säger det.
+  Valet räknas som användarens eget musikval, så en ny stil tar inte tillbaka en låt.
+  Det sparas med projektet som låt-id:t "none". (2026-11-14)
 
 ## 6b. Rytm, stilar och ljudmix (fas 3)
 
@@ -315,6 +334,22 @@ Format: **Beslut** – motivering – (datum, fas).
 - **Exporten har en utgångshanterare:** tar bakgrundstiden slut avbryts exporten, bakgrundsuppgiften avslutas (annars avslutar iOS appen) och användaren får en notis. Bara den senaste exporten ligger kvar i den tillfälliga mappen. (2026-10-21, granskning)
 
 - **Skärmen hålls tänd medan en export pågår** (`isIdleTimerDisabled`), eftersom automatisk skärmlåsning annars skickar appen till bakgrunden. Den tillfälliga exportmappen töms också när appen startar. (2026-10-21, granskning)
+- **Filmen pausas medan den exporteras.** I två kolumner (iPhone Duo utfälld) ligger filmen kvar
+  bredvid exporten och spelade vidare under den; en användare rapporterade att appen kraschade när
+  en längre film spelade medan exporten startades. `AppModel.startExport()` pausar filmen innan
+  exporten börjar, och under exporten räknas filmen som inte synlig (`isFilmOnScreen`), så att
+  inget startar den igen. Spelaren tar inte emot tryck och visar "Pausad medan filmen exporteras",
+  och spelar den ändå (t.ex. via systemets kontroller) pausas den inom en kvarts sekund. Efter
+  exporten startar den inte av sig själv. På telefonen täcker exportarket filmen, som redan pausades
+  då. `ExportWhileShownTests` exporterar en film på cirka två minuter både som förut, med filmen
+  spelande, och som nu, och loggar minne, hur långt exporten hinner och hur många gånger
+  renderaren startas; själva kraschen går inte att väcka i simulatorn, som saknar telefonens
+  minnesgräns. Kom med i version 1.2.1. Första mätningen (film på 115 s, 55 klipp, 1080p, 60 s export; testet exporterar nu 30 s): med filmen
+  spelande hann exporten 24/16/10 % (iOS 26, iPhone 17 och iPhone Duo med iOS 27.1), pausad
+  42/22/12 %. På Duo-simulatorn, där appen ritar filmen själv, ritades bara en bildruta under
+  hela minuten medan ljudet spelade vidare, och läsningen av bildrutorna startades om två gånger.
+  Minnestoppen var ungefär densamma (520–560 MB mot 150–200 MB före), men simulatorn räknar inte
+  grafikminnet som en telefon gör. (2026-12-08)
 ## 8. Språk och tillgänglighet
 
 - **Engelska är källspråk i String Catalog, svenska är översatt.** Katalogen skrivs av
@@ -328,6 +363,212 @@ Format: **Beslut** – motivering – (datum, fas).
 - **Fel visas som begripliga, översatta meddelanden** i stället för tekniska felkoder. (2026-10-21, granskning)
 - **Notisen om oläsbara objekt har orange ikon men text i vanlig textfärg:** orange text på vitt når bara cirka 2,2:1 (kravet är 4,5:1). (2026-10-21, granskning)
 
+## 8b. iPhone Duo (iOS 27.1)
+
+Mål: tvåkolumnslayout på den uppfällda innerskärmen (7,6"), sidoplacerade kontroller på
+ytterskärmen (5,4"), och att allt tillstånd följer med när telefonen fälls ut eller ihop. Källor:
+Apples "Preparing your app for iPhone Duo" och HIG "Designing for iPhone Duo" (9 sep 2026).
+
+**Ändrade och nya vyer**
+
+| Fil | Ändring |
+| --- | --- |
+| `App/RootView.swift` | Väljer layout (`FlowLayout`) från size class och bredd; `FlowStack` (en kolumn, som förut) eller `WorkspaceStack` (två kolumner). Pausar filmen bara när den lämnar skärmen. |
+| `App/Flow.swift` (ny) | Flödets steg (`FlowStep`), arken (`PreviewSheet`), layoutvalet, kolumndelningen (`ColumnSplit`) och hur sidopanelens steg motsvarar navigeringen. |
+| `App/FlowJobs.swift` (ny) | Generering, export och mediaimport som jobb i modellen i stället för i vyernas `@State`/`.task`. |
+| `App/AppModel.swift` | Äger ark, jobb, titeltext och "val före ändring"; `createFilm`, `cancelGeneration`, `beginChange`, `openExport` m.fl. Låtimporten flyttad till `ProjectDraft`. |
+| `App/AutoklippApp.swift` | `AppDelegate` som tillåter liggande läge bara när fönstret är stort i båda riktningarna. |
+| `Features/WorkspaceView.swift` (ny) | Innerskärmen: film/bibliotek till vänster (~65 %), stegpanel till höger (~35 %). |
+| `Features/MediaSelectionView.swift` | Importen i modellen; Nästa/Börja om via `flowActions`. |
+| `Features/LengthView.swift` | Valen utbrutna till `LengthOptions` (används även i panelen). |
+| `Features/StyleView.swift` | Sektionerna utbrutna till `StyleSections`; låtanalysens status i utkastet. |
+| `Features/GenerateView.swift` | Visar modellens jobb; stegvisningen utbruten till `GenerationProgressView`. |
+| `Features/PreviewView.swift` | Spelare + klippremsa utbrutna till `FilmPlayerSection`; arken styrs av modellen. Visar egna bildrutor (`PulledFramePlayer`) när systemets spelare inte kan visa filmen. |
+| `Features/PulledFramePlayer.swift` (ny) | Ritar bildrutan för spelarens tid vid varje skärmuppdatering. |
+| `Rendering/ComposedFrames.swift` (ny) | Läser filmens bildrutor genom renderaren med `AVAssetReader`, som exporten, lite före spelarens tid. |
+| `Rendering/CompositionBuilder.swift` | `makeSoundItem()`: filmens ljud och tid utan bild, för förhandsvisningen som ritar bilden själv. |
+| `Features/ExportView.swift` | Visar modellens `ExportJob`; formulärdelen utbruten till `ExportSections`. |
+| `Support/SideBars.swift` (ny) | `flowActions`: knappar under innehållet, eller i systemets sidofält när det ligger på sidan. Vecket via `ReservedRegion`. |
+
+**Beslut**
+
+- **Layouten väljs av size class och bredd, aldrig av enhetsmodell.** Två kolumner när bredden är
+  regular och fönstret minst 640 pt brett; annars en kolumn. Det täcker ytterskärmen (compact),
+  vanliga iPhones, och Split View på innerskärmen när appen blir för smal. Bredden mäts med en
+  `GeometryReader` runt allt, så layouten byts i samma uppdatering som fönstret ändrar storlek. (2026-11-11)
+- **Kolumnerna:** stegpanelen får 35 % av bredden, minst 280 och högst 440 pt; filmen resten.
+  Är telefonen delvis vikt som en bok (aktiv `ReservedRegion` av typen `.division` som går uppifrån
+  och ned) möts kolumnerna vid vecket i stället, så att inget ligger över det. Ett veck tvärs över
+  (innerskärmen upprätt) följs inte; där anpassar sig systemets egna komponenter. (2026-11-11)
+- **Egen tvåkolumnslayout i stället för `ArrangementView` eller `NavigationSplitView`.**
+  `ArrangementView` (iOS 27.1) delar på höjden när ytan är högre än bred, vilket ger film ovanför
+  panelen på den upprätta innerskärmen, och kräver iOS 27.1 medan appen stöder iOS 26.
+  `NavigationSplitView` lägger sidofältet till vänster och styr navigeringen själv; här ska panelen
+  ligga till höger och följa samma navigeringstillstånd som telefonlayouten. (2026-11-11)
+- **Sidopanelens steg:** Media, Längd, Stil och musik, Generera, Exportera. Aktivt steg är öppet,
+  övriga visas som rubriker med vad som valts. Stegen motsvarar navigeringen så här: Media/Längd/Stil
+  = de skärmarna; Generera = genereringen eller förhandsvisningen; Exportera = exportarket; Stil och
+  musik medan en film finns = arken "Byt stil"/"Byt musik" (Avbryt återställer valen). Att byta steg
+  stänger exporten och ångrar en obekräftad stiländring, precis som Stäng och Avbryt. Medan en film
+  görs eller exporteras går det inte att byta steg. (2026-11-11)
+- **Vänsterkolumnen:** i mediasteget Bilder-biblioteket inbäddat (`PhotosPicker` med
+  `.photosPickerStyle(.inline)` och löpande, ordnat urval) som ett stort rutnät; panelen visar valda
+  klipp, deras längd och hur lång film de räcker till. Annars filmen med klippremsan under, som får
+  plats med fler miniatyrer i den bredare kolumnen; innan det finns en film ett rutnät av de valda
+  bilderna. Rutnät har jämnt antal kolumner (6 och 4), enligt HIG, så att ett veck faller mellan två. (2026-11-11)
+- **Allt tillstånd ligger i modellen**, inte i vyerna, eftersom ut- och ihopfällning byter ut alla
+  vyer: valt media och pågående import (`MediaImportSession`), inställningar (`ProjectDraft`),
+  pågående generering (`GenerationJob`), export med format och förlopp (`ExportJob`), öppna ark,
+  text som skrivs i titelarket, och om en låt analyseras. Förut avbröts genereringen när dess vy
+  försvann (`.task`) och importen vid `onDisappear`. (2026-11-11)
+- **Uppspelningen fortsätter vid byte av layout:** spelaren (`AVPlayer`) ligger i modellen och
+  vyerna pausar den inte längre när de försvinner. Filmen pausas bara när den lämnar skärmen
+  (`isFilmOnScreen`: annat steg, ett ark över filmen eller mediasteget i två kolumner) och startas
+  bara när en ny film blir klar eller ett öppnat projekt är byggt – aldrig av att en vy visas, så en
+  pausad film förblir pausad efter vikningen. (2026-11-11)
+- **Förhandsvisningen ritar filmen själv om systemets spelare inte kan visa den.** På iPhone
+  Duo-simulatorn med iOS 27.1 misslyckas varje spelarobjekt med en videokomposition så fort dess
+  bild behövs – i `AVPlayerLayer`, `AVPlayerViewController`, SwiftUI:s `VideoPlayer` och i en
+  `AVPlayerItemVideoOutput` – med AVFoundation -11800/-12784. En komposition med systemets egen
+  renderare (`AVVideoComposition(propertiesOf:)`) ger samma fel där (den varianten startar inte
+  heller på iOS 26.5, men utan fel, så den säger mindre). En vanlig videofil och filmens spår utan
+  komposition visas; samma film spelas utan bild, och exporten och `AVAssetReader` genom appens
+  renderare fungerar (över 30 bildrutor/s i 1080p). iPhone 17 med iOS 27.2 visar filmen. Felet
+  ligger alltså troligen i uppspelningens bildväg i den runtimen, inte i appens renderare; om det
+  finns på en riktig iPhone Duo går inte att avgöra i CI, där iOS 27.1 bara finns för Duo.
+  Därför följer förhandsvisningen spelarobjektets status: blir det `failed` medan filmen visas
+  spelar `PreviewSession` i stället filmens ljud på en ny spelare utan videokomposition, som håller
+  tiden, och läser bilden genom renderaren med `AVAssetReader` som exporten (`ComposedFrames`),
+  några bildrutor före spelarens tid. `FilmPlayerSection` ritar bildrutan för spelarens tid
+  (`PulledFramePlayer`) med en spela/pausa-knapp. Position, ljud och om filmen spelade följer med,
+  ett hopp bakåt eller mer än en sekund framåt läser om från den tiden (första bildrutan efter
+  omstarten visas även om den ligger en bildruta efter den tiden, så en pausad film som flyttas i
+  klippremsan byter bild), och senaste bildrutan ligger kvar när layouten byts. Därefter ritar appen även senare filmer själv från början. Valet
+  görs av vad som händer på enheten, inte av enhetsmodell, så vanliga iPhones använder systemets
+  spelare som förut. I reservläget saknas systemspelarens tidslinje och AirPlay; klippremsan
+  används för att hoppa i filmen. En renderare som inte anger något pixelformat för
+  renderkontexten får AVFoundation att avbryta processen, så den varianten provas inte. (2026-11-12)
+- **Ark stängs bara av modellen.** När layouten byts försvinner arket med den gamla vyn; modellen
+  ignorerar den stängningen och den nya layouten visar samma tillstånd (export som ark ↔ som steg).
+  Därför går arken inte att svepa bort; de har Avbryt/Stäng/Klar. (2026-11-11)
+- **Ytterskärmen och sidofälten:** med iOS 27.1 SDK placerar systemet navigeringsfält och
+  verktygsfält på sidan. Stegens huvudknappar (Nästa, Skapa film, Exportera, Avbryt, byt
+  musik/stil, en annan version) visas då som verktygsfältsobjekt med både titel och symbol
+  (`Label`): Avbryt/Tillbaka överst (`.cancellationAction`), huvudåtgärden därefter
+  (`.topBarPinnedTrailing`, hög `visibilityPriority`), övriga i `.bottomBar`, och Börja om sist
+  med låg prioritet så att den går först till överflödesmenyn. Var fälten ligger läses från
+  `toolbarVerticalEdge`; ligger de längs över- och underkant visas knapparna som förut under
+  innehållet, så vanliga iPhones ser ut som tidigare. Arkens knappar har också symboler. (2026-11-11)
+- **Stående läge som förut på telefonstora skärmar, alla lägen utom upp-och-ned på stora.** Appen
+  var låst i stående. Innerskärmen är bredare än hög när telefonen fälls upp som en bok, så där
+  måste appen kunna ligga. `AppDelegate` tillåter liggande bara när både bredd och höjd är
+  regular (innerskärmen); en stor iPhone på sidan är compact på höjden och stannar i stående. (2026-11-11)
+- **iOS 27.1-API:er bakom `#if compiler(>=6.4)` och `#available(iOS 27.1, *)`**
+  (`toolbarVerticalEdge`, `.topBarPinnedTrailing`, `visibilityPriority`, `reservedRegions`), samlade
+  i `Support/SideBars.swift`. Lägsta version är fortfarande iOS 26, och appen byggs i CI med både
+  Xcode 26.6 (iOS 26.5, iPhone 17) och Xcode 27.1 (iPhone Duo på iOS 27.1, iPhone 17 på den nyaste
+  iOS 27-runtime som har den; runnerns iOS 27.1-runtime kör bara iPhone Duo). TestFlight
+  byggs med Xcode 27.1, eftersom en app byggd med äldre SDK inte når ut under statusfältet och
+  kameran på iPhone Duo och inte får sidofälten. (2026-11-11)
+- **Tester:** `FlowTests` (layoutval, kolumndelning, stegens koppling till navigeringen, när filmen
+  räknas som synlig, orienteringar) och `FoldTransitionTests`, som visar appens rotvy i ett fönster
+  och ändrar dess storlek och size class mellan ytter- och innerskärm, som ut- och ihopfällning gör:
+  filmen spelar vidare, exporten och titeltexten följer med, en pågående generering fortsätter, och
+  för smal Split View ger en kolumn. Skärmbilder av båda skärmarna loggas i CI. (2026-11-11)
+  `PlaybackTests.thePreviewPlaysOnScreen` visar appens egen förhandsvisning i ett fönster och kräver
+  att filmen går framåt, och att bildrutor ritas när reservläget används; systemets spelarvyer med
+  filmen loggas bara. `theAppReadsTheFilmsFramesItself` provar läsningen av bildrutor på alla
+  simulatorer: rätt storlek, takt nära realtid och hopp bakåt och framåt. (2026-11-12)
+
+**Antaganden**
+
+- Skärmstorlekarna i testerna är iPhone Duo-simulatorns: ytterskärmen 466 × 678 pt (1398 × 2034
+  px), innerskärmen 669 × 951 pt upprätt och 951 × 669 pt på sidan (2007 × 2853 px), båda 3x.
+  Layouten beror inte på dem: den följer fönstrets storlek. Bredden mäts över hela fönstret, även
+  under sidofälten, så att fält som flyttar till sidan inte byter layout.
+- Testfönstren visas på den skärm testerna körs på. På Duo-simulatorns ytterskärm hamnar systemets
+  sidofält vid den skärmens kant, alltså mitt i ett större testfönster; skärmbilderna från iOS
+  26-jobbet visar innerlayouten utan den effekten.
+- Ytterskärmen är compact i bredd och innerskärmen regular i båda riktningarna, enligt Apple.
+- Simulatorn kan inte fälla telefonen från kommandoraden (`simctl` saknar gångjärnskommandon), så
+  själva gångjärnet provas inte i CI; testerna gör samma storleksändring som systemet gör. Device
+  Hub i Xcode kan användas för att prova lägena för hand.
+- Det modala Bilder-väljaren på ytterskärmen lämnar sitt urval först när man trycker Lägg till; fälls
+  telefonen ut medan den är öppen stängs den och urvalet som inte lagts till försvinner (redan
+  importerat media följer med). Den inbäddade väljaren på innerskärmen sparar varje tryck direkt.
+  Systemfönster som filväljaren för egen låt och delningsmenyn stängs också vid vikning.
+- Förlyssning av låtar i musikvalet stannar vid vikning; den är en kort provlyssning, inte filmen.
+
+## 8c. Design och känsla (2026-11-12)
+
+Mål: appen ska använda hela skärmen och kännas mer påkostad, med Toastie (ett spel för iPhone Duo
+som hyllas för sin taktila känsla, sina ljud och sin haptik) som riktmärke för känslan – inte för
+utseendet, som är appens eget. Allt med Apples ramverk.
+
+**Ändrade och nya vyer**
+
+| Fil | Ändring |
+| --- | --- |
+| `Support/Design.swift` (ny) | Ikonens färger (`Brand`), märket, den drivande färgtoningen, tryckeffekten och den mörka filmscenen (`FilmStage`), delade av alla skärmar. |
+| `App/RootView.swift` | Rundad systemtypsnitt i hela appen; en haptisk bekräftelse när en film är klar att se. |
+| `Features/HomeView.swift` | Färgfältet och innehållsytan når skärmens kanter, även under sidofält; större filmkort som snäpper och tonar vid kanterna. |
+| `Features/MediaSelectionView.swift` | Bildbiblioteket inbäddat och fyller skärmen, som på innerskärmen; antal valda överst. |
+| `Features/LengthView.swift` | Den valda längden stort; valen som mjuka knappar med en haptisk tick. |
+| `Features/StyleView.swift` | Stilarna som kort i stilens egna färger; tangentbordet går att stänga (se nedan). |
+| `Features/GenerateView.swift` | Genereringen över den drivande färgtoningen, med märket som andas och stegen i vitt. |
+| `Features/PreviewView.swift` | Filmen så stor som ytan tillåter på en mörk scen till skärmkanterna; haptik vid ändringar i klippremsan; titelarkets fält med Nästa/Klar. |
+| `Features/WorkspaceView.swift` | Filmkolumnen på mörk scen och genereringen över färgtoningen även på innerskärmen. |
+| `Features/ExportView.swift` | Formaten som små ramar i rätt proportioner, stora knappar, procent under exporten och haptik när filmen är klar och sparad. |
+| `Support/SideBars.swift` | Stegens knappar som stora kapslar. |
+
+**Beslut**
+
+- **Bakgrunder når skärmens kanter, innehåll håller sig inom det säkra området.** På iPhone Duos
+  ytterskärm ligger systemets sidofält vid kanten; färgfält och filmscen fortsätter under det i
+  stället för att lämna en vit remsa. (2026-11-12)
+- **Filmen visas på en mörk scen** (svart, mörkt utseende för filmen, klippremsan och knapparna
+  under den). Ark som öppnas därifrån behåller appens vanliga utseende. (2026-11-12)
+- **Bildbiblioteket inbäddat även på telefonen**: ett tryck mindre och hela skärmen till bilderna.
+  Samma importsession som på innerskärmen, med väntan på nästa tryck innan importen startar. (2026-11-12)
+- **Snabba tryck i bildbiblioteket** (krasch rapporterad i TestFlight-bygge 5): varje tryck byter
+  urvalet medan förra importen ännu kopierar. Det körs bara en import åt gången, och den avbryts
+  inte av nya tryck: den gör klart sina laddningar och tar sedan urvalet som det är då (objekt som
+  valts bort under tiden läggs undan, färdiga om de väljs igen). Det är enklare än att avbryta och
+  starta om, och inget objekt laddas två gånger. Priset: ett objekt som väljs bort medan det
+  laddas ner från iCloud laddas klart innan Nästa går att trycka på. Bara när projektet lämnas
+  avbryts importen. En laddning från biblioteket kan bara besvaras en gång, och tabeller över media
+  efter id tål dubbletter i stället för att krascha.
+  `ImportStressTests` laddar först två objekt i lugn takt, väljer sedan riktiga objekt ur
+  simulatorns bibliotek i snabb följd, med bortval och återval, och kräver att varje objekt i
+  urvalet antingen importerats eller räknats som överhoppat, och inget två gånger. På iOS
+  27-simulatorerna går objekt som skapats av biblioteks-id inte att ladda alls, inte ens ett i
+  taget, och det inbäddade bildbiblioteket ersätter då urvalet med egna objekt; att objekt hoppas
+  över där är en känd begränsning i testet, inte i snabbvalet. På iOS 26 laddas alla.
+  Orsaken till varje objekt som inte kunde läsas skrivs i loggen. (2026-11-12)
+- **Haptik med `sensoryFeedback`**: tick vid val av längd, stil, musik och format, mjuk stöt vid
+  ändringar i klippremsan, bekräftelse när en film är klar, när exporten är klar och när den är
+  sparad. Inga egna ljud: appen spelar redan musik, och systemets ljud följer telefonens inställningar. (2026-11-12)
+- **Tangentbordet:** beskrivningen till Apple Intelligence är en eller två meningar, så Retur
+  (märkt Klar) avslutar den och stänger tangentbordet i stället för att börja en ny rad.
+  Tangentbordet har också en Klar-knapp, och det stängs när man drar i listan. I titelarket går
+  Retur från titeln till eftertexten och stänger sedan tangentbordet. Förut låg tangentbordet kvar
+  tills filmen skapades. (2026-11-12)
+- **Skärmbilder:** `ScreenshotTests.flowTour` visar längd, stil, film, export, generering och
+  bibliotek på varje simulators skärm och loggar dem i CI. (2026-11-12)
+
+## 8d. App Store (2026-11-12)
+
+- **Version 1.0** (`MARKETING_VERSION`), så att bygget kan väljas för version 1.0 i App Store Connect.
+- **Produktsidans texter** på engelska (huvudspråk) och svenska i `AppStore/`, inom Apples
+  gränser (namn och undertitel 30 tecken, kampanjtext 170, nyckelord 100 byte). Nyckelorden
+  upprepar inte ord ur namn och undertitel, som redan söks på.
+- **Bilderna görs av appens egna skärmar** i CI (`StoreAssetsTests`, bara i iOS 26.5-jobbet): en
+  film av målade landskap, skärmarna ritade i 6,9"-storlek (1320 × 2868), sidhuvud 3840 × 1646
+  (21:9) och sökresultatbild 3840 × 2560 (3:2) som JPEG utan genomskinlighet. Engelsk text i
+  bilderna; de svenska sidorna kan använda samma bilder.
+- **Integritet:** appen samlar inga uppgifter och använder inte nätverket; policyn i
+  `AppStore/privacy-policy.md` säger det och behöver bara en kontaktadress och en plats på webben.
+
 ## 9. Öppna frågor (från SPEC.md)
 
 | Fråga                                   | Status                                                                 |
@@ -335,5 +576,5 @@ Format: **Beslut** – motivering – (datum, fas).
 | Appens namn och ikon                    | Arbetsnamn Autoklipp + platshållarikon                                 |
 | Privat app eller App Store              | Obesvarad; påverkar integritetsetikett och TestFlight-flödet           |
 | Var hämtas royaltyfri musik             | Löst för MVP med egengenererad CC0-musik                              |
-| iOS 26 eller iOS 27 som lägsta version  | iOS 26 (spec-standard); iOS 27-funktioner bakom `#available`           |
+| iOS 26 eller iOS 27 som lägsta version  | iOS 26 (spec-standard); iOS 27/27.1-funktioner bakom `#available`      |
 | Vattenstämpel eller betalvägg           | Obesvarad; appen är gratis och utan vattenstämpel tills vidare         |

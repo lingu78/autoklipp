@@ -1,0 +1,1 @@
+Stabilare export: filmen pausas nu medan den exporteras. På iPhone Duo, där filmen ligger kvar bredvid exporten, spelade den förut vidare, vilket gjorde exporten av längre filmer långsammare och kunde få appen att stängas.

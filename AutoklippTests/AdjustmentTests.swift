@@ -112,6 +112,34 @@ struct AdjustmentTests {
         #expect(draft.song(for: own) == nil, "a film planned without music stays without music")
     }
 
+    /// No music: the clips are timed to an even beat and the film has only the videos' own sound.
+    @Test func aFilmCanBeMadeWithoutMusic() {
+        let draft = ProjectDraft()
+        draft.selectNoMusic()
+        #expect(draft.hasNoMusic && draft.song == nil)
+        #expect(draft.originalAudio && draft.musicChosenByUser, "the videos keep their sound")
+        draft.choose(style: .energetic)
+        #expect(draft.song == nil, "a new style does not bring a song back")
+
+        let media = (0..<6).map { index in
+            ImportedMedia(
+                item: MediaItem(id: "photo-\(index)", kind: .photo, pixelWidth: 1920, pixelHeight: 1080),
+                url: URL(filePath: "/dev/null")
+            )
+        }
+        let input = GenerationInput(
+            media: media, targetDuration: 15, style: draft.style, song: draft.song, seed: 1, format: .portrait,
+            originalAudio: draft.originalAudio
+        )
+        let film = FilmGenerator.plan(input)
+        #expect(!film.clips.isEmpty)
+        #expect(film.music == nil)
+        #expect(draft.song(for: film) == nil, "nor is one added when the film is built")
+
+        draft.select(songID: "hoppborg")
+        #expect(!draft.hasNoMusic && draft.song?.id == "hoppborg")
+    }
+
     /// Cancelling a Change sheet leaves the draft as it was.
     @Test func aCancelledChangeIsUndone() {
         let draft = ProjectDraft()

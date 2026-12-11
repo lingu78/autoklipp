@@ -40,6 +40,12 @@ kräver ditt Apple-konto.
 3. 🔑 Första gången: App Store Connect → appen → TestFlight → Interna tester → lägg till dig själv.
 4. Installera **TestFlight** från App Store på iPhonen, öppna inbjudan och tryck Installera.
 
+## Lägga ut i App Store
+
+Texter, bilder och en checklista för produktsidan finns i [AppStore/README.md](AppStore/README.md).
+Versionen i App Store Connect är 1.0; byggen från TestFlight-flödet har version 1.0 sedan
+2026-11-12 och kan väljas under *Build* på versionssidan.
+
 ## Bra att veta
 
 - Appen kräver iOS 26. Regissören med Apple Intelligence (fas 5) kräver dessutom en iPhone som
@@ -47,5 +53,9 @@ kräver ditt Apple-konto.
   allt annat som vanligt.
 - Interna testare (upp till 100 personer i ditt team) behöver ingen granskning av Apple. Externa
   testare kräver en kort granskning av det första bygget.
+- Stoppas steget *Upload to App Store Connect* med "PLA Update available" har Apple ett nytt
+  programavtal. Kontoinnehavaren godkänner det på developer.apple.com (logga in, avtalet visas
+  överst) eller i App Store Connect under Avtal; kör sedan TestFlight igen. Felet "No profiles for
+  … were found" i samma logg följer av det och försvinner med det.
 - Arbetsflödet har inte kunnat provköras utan dina nycklar. Misslyckas signeringen första gången,
   skicka loggen från steget *Archive* så justerar jag det.

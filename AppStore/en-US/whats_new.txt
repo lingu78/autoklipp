@@ -1,0 +1,1 @@
+Steadier export: the film now pauses while it is exported. On iPhone Duo, where the film stays next to the export, it used to play on, which made exporting longer films slower and could make the app close.

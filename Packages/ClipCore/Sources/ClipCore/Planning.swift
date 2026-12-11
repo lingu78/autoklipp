@@ -1134,10 +1134,12 @@ struct PlanningEngine {
     }
 
     /// Level of a video clip's own sound: none unless asked for, lower when the footage is
-    /// quiet (so it does not duck the music), and muted when slowed down.
+    /// quiet (so it does not duck the music), and muted when slowed down. A film without music
+    /// has only this sound, at full volume.
     func originalSoundVolume(_ source: Source, start: Double, length: Double, duration: Double) -> Double {
         guard request.originalAudio, source.item.kind == .video, source.item.hasAudio else { return 0 }
         guard duration > 0, length / duration > 0.95 else { return 0 }
+        guard request.musicTrackID != nil else { return AudioMixPlan.loudClipVolume }
         let first = max(0, Int(start / Timing.segmentLength))
         let last = min(source.segmentAudio.count, Int(((start + length) / Timing.segmentLength).rounded(.up)))
         let levels = first < last ? source.segmentAudio[first..<last].compactMap { $0 } : []
