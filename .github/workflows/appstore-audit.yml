@@ -1,0 +1,30 @@
+name: App Store audit
+
+# Read-only: reports what App Store Connect has for the app (scripts/app_store_audit.py).
+on:
+  push:
+    branches: [claude/appstore-audit]
+    paths:
+      - "scripts/app_store_audit.py"
+      - ".github/workflows/appstore-audit.yml"
+  workflow_dispatch:
+
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      BUNDLE_ID: ${{ vars.BUNDLE_ID || 'se.autoklipp.app' }}
+      KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Write the key
+        env:
+          PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s\n' "$PRIVATE_KEY" > "$RUNNER_TEMP/keys/AuthKey.p8"
+      - run: python3 scripts/app_store_audit.py --key "$RUNNER_TEMP/keys/AuthKey.p8"
+      - if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"
